@@ -51,7 +51,20 @@
     <div class="canvas edit" id="canvas"></div>
   </section>
 
-  <aside class="inspector" id="inspector"></aside>
+  <div class="right">
+    <aside class="inspector" id="inspector"></aside>
+    <section class="chat" id="chat" aria-label="Ask Claude">
+      <h2>Ask Claude</h2>
+      <div class="log" id="chatLog" aria-live="polite"></div>
+      <form id="chatForm">
+        <textarea id="chatInput" rows="3" placeholder="e.g. Line up the strategy influence cards in two even rows and keep everything inside the page"></textarea>
+        <div class="chat-actions">
+          <span class="muted small" id="chatNote"></span>
+          <button type="submit" class="primary" id="chatSend">Send</button>
+        </div>
+      </form>
+    </section>
+  </div>
 </div>
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>

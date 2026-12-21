@@ -1,5 +1,6 @@
 import { blockElement, cleanHtml, phoneOrder } from "./render.js";
 import { DemoSource, GitHubSource } from "./sources.js";
+import { initChat } from "./chat.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("canvas");
@@ -774,4 +775,12 @@ try { savedGH = JSON.parse(localStorage.getItem("studio-github") || "null"); } c
 boot(savedGH ? new GitHubSource(savedGH) : new DemoSource()).catch((err) => {
   toast(err.message);
   boot(new DemoSource());
+});
+
+initChat({
+  state: () => S,
+  snapshot,
+  changed,
+  openPage,
+  clearSelection: () => { S.sel = null; },
 });

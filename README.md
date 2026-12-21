@@ -19,6 +19,15 @@ No build step and no dependencies: it's plain HTML, CSS and JavaScript modules.
 - Undo and redo (Cmd+Z, Shift+Cmd+Z), nudge with arrow keys, duplicate with Cmd+D, delete with Delete.
 - Your unpublished changes are kept in the browser, so closing the tab loses nothing.
 
+## Ask Claude
+
+The panel under the inspector lets you type what you want ("line up the influence
+cards", "move this down 20px") and Claude makes the edits on the canvas. Everything
+from one request is a single Undo step, and nothing goes live until you Publish.
+
+It uses your own Claude plan, so it works when the editor is opened inside Claude
+(the claude.ai version of the editor). On a plain web host the panel says so and stays off.
+
 ## Running it
 
 Any static file server works, for example:
