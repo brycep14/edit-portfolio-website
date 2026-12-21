@@ -257,9 +257,14 @@ function renderInspector() {
     tools.className = "row4";
     tools.append(
       button("Bold", () => format("bold")),
-      button("Link", () => {
-        const url = window.prompt?.("Link to (a page like /dove-campaign/ or a web address):");
-        if (url) format("createLink", url);
+      button("Link", async () => {
+        const range = getSelection().rangeCount ? getSelection().getRangeAt(0) : null;
+        const url = await ask("Link to (a page like /dove-campaign/ or a web address):");
+        if (!url) return;
+        const el = canvas.querySelector(`[data-i="${S.sel}"]`);
+        el?.focus();
+        if (range) { getSelection().removeAllRanges(); getSelection().addRange(range); }
+        format("createLink", url);
       }),
       button("Blue", () => format("foreColor", S.site?.colors?.accent || "#2f63cb")),
       button("Clear", () => format("removeFormat"))
@@ -307,9 +312,9 @@ function renderInspector() {
   if (b.type !== "shape") {
     inspector.append(heading("Click"));
     const sel = linkOptions(b.link);
-    sel.addEventListener("change", () => {
+    sel.addEventListener("change", async () => {
       let v = sel.value;
-      if (v === "__url") v = window.prompt?.("Web address:") || "";
+      if (v === "__url") v = await ask("Web address:");
       edit((o) => (v ? (o.link = v) : delete o.link));
     });
     inspector.append(sel, check("Grow a little on hover", b.hover, (v) => edit((o) => (v ? (o.hover = true) : delete o.hover))));
@@ -607,16 +612,16 @@ $("addImage").onchange = async (e) => {
   img.src = S.pendingImages.get(src);
   e.target.value = "";
 };
-$("addVideo").onclick = () => {
-  const u = window.prompt?.("Paste a YouTube link:") || "";
+$("addVideo").onclick = async () => {
+  const u = await ask("Paste a YouTube link:");
   const id = youtubeId(u);
   if (!id) return toast("Add a YouTube link to show a video");
   addBlock({ type: "video", provider: "youtube", id, title: "", x: 352, y: visibleTop(), w: 320, h: 180 });
 };
 $("addShape").onclick = () => addBlock({ type: "shape", x: 362, y: visibleTop(), w: 300, h: 200, fill: "#ffffff", border: "1px solid #151515" });
 
-$("newPage").onclick = () => {
-  const name = window.prompt?.("Name of the new page (e.g. Nike campaign):");
+$("newPage").onclick = async () => {
+  const name = await ask("Name of the new page (e.g. Nike campaign):");
   if (!name) return;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   if (!slug || S.pages[slug]) return toast("A page with that name already exists");
@@ -626,8 +631,8 @@ $("newPage").onclick = () => {
   saveDraft();
   openPage(slug);
 };
-$("dupPage").onclick = () => {
-  const name = window.prompt?.("Name for the copy:", page().title + " copy");
+$("dupPage").onclick = async () => {
+  const name = await ask("Name for the copy:", page().title + " copy");
   if (!name) return;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   if (!slug || S.pages[slug]) return toast("A page with that name already exists");
@@ -636,6 +641,24 @@ $("dupPage").onclick = () => {
   saveDraft();
   openPage(slug);
 };
+
+
+// In-page question box (browser prompt() is blocked in some places, like previews).
+function ask(label, value = "") {
+  return new Promise((resolve) => {
+    dialog((f, close) => {
+      const l = field(label, value, () => {}, "text");
+      const inp = l.querySelector("input");
+      const act = document.createElement("div");
+      act.className = "actions";
+      const done = (v) => { close(); resolve(v); };
+      act.append(button("Cancel", () => done("")), button("OK", () => done(inp.value.trim()), "primary"));
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(inp.value.trim()); } });
+      f.append(l, act);
+      setTimeout(() => inp.focus(), 0);
+    });
+  });
+}
 
 // ---------------------------------------------------------------- dialogs: connect, publish
 function dialog(build) {
@@ -648,7 +671,8 @@ function dialog(build) {
 
 $("connect").onclick = () =>
   dialog((f, close) => {
-    const saved = JSON.parse(localStorage.getItem("studio-github") || "{}");
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem("studio-github") || "{}"); } catch { /* storage blocked */ }
     f.innerHTML = `<h3>Connect your site repo</h3>
       <p class="muted small">The editor reads and saves your site's content in a GitHub repo. Make a fine-grained token at github.com → Settings → Developer settings → Fine-grained tokens, with access to only that repo and "Contents: Read and write". The token is kept in this browser only.</p>`;
     const owner = field("GitHub username", saved.owner || "", () => {}, "text");
@@ -657,13 +681,13 @@ $("connect").onclick = () =>
     const token = field("Token", saved.token || "", () => {}, "password");
     const act = document.createElement("div");
     act.className = "actions";
-    const demo = button("Use the demo instead", async () => { localStorage.removeItem("studio-github"); close(); await boot(new DemoSource()); });
+    const demo = button("Use the demo instead", async () => { try { localStorage.removeItem("studio-github"); } catch {} close(); await boot(new DemoSource()); });
     const ok = button("Connect", async () => {
       const cfg = { owner: owner.querySelector("input").value.trim(), repo: repo.querySelector("input").value.trim(), branch: branch.querySelector("input").value.trim() || "main", token: token.querySelector("input").value.trim() };
       if (!cfg.owner || !cfg.repo || !cfg.token) return toast("Fill in all the fields");
       try {
         await boot(new GitHubSource(cfg));
-        localStorage.setItem("studio-github", JSON.stringify(cfg));
+        try { localStorage.setItem("studio-github", JSON.stringify(cfg)); } catch {}
         close();
       } catch (err) {
         toast(err.message);
@@ -715,7 +739,7 @@ $("publish").onclick = () => {
       const copy = button("Copy this page's data", async () => {
         try { await navigator.clipboard.writeText(ta.value); toast("Copied"); } catch { ta.select(); toast("Press Cmd+C to copy"); }
       });
-      const reset = button("Throw away demo changes", async () => { localStorage.removeItem(draftKey()); close(); await boot(new DemoSource(), true); }, "danger");
+      const reset = button("Throw away demo changes", async () => { try { localStorage.removeItem(draftKey()); } catch {} close(); await boot(new DemoSource(), true); }, "danger");
       act.append(reset, copy, button("Close", close));
       f.append(ta);
     }
@@ -745,7 +769,8 @@ async function boot(source, fresh = false) {
   renderAll();
 }
 
-const savedGH = JSON.parse(localStorage.getItem("studio-github") || "null");
+let savedGH = null;
+try { savedGH = JSON.parse(localStorage.getItem("studio-github") || "null"); } catch { /* storage blocked */ }
 boot(savedGH ? new GitHubSource(savedGH) : new DemoSource()).catch((err) => {
   toast(err.message);
   boot(new DemoSource());
