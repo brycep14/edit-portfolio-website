@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio Studio</title>
+<meta name="claude:search" content="A visual editor for collage-style portfolio websites. Drag, resize and rotate text, images and videos on a page canvas, edit text in place, mark clickable rocks, switch pages, preview the phone layout and publish to a GitHub site repo. Similar to Readymag or a simple Figma for portfolios.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site-style.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header class="bar">
+  <strong class="logo">Portfolio Studio</strong>
+  <select id="pageSelect" aria-label="Page"></select>
+  <div class="group">
+    <button id="undo" title="Undo (Cmd+Z)">Undo</button>
+    <button id="redo" title="Redo (Shift+Cmd+Z)">Redo</button>
+  </div>
+  <div class="group">
+    <button id="addText">+ Text</button>
+    <label class="btn">+ Image<input id="addImage" type="file" accept="image/*" hidden></label>
+    <button id="addVideo">+ YouTube</button>
+    <button id="addShape">+ Shape</button>
+  </div>
+  <div class="group seg" role="group" aria-label="View">
+    <button id="viewDesktop" class="on">Desktop</button>
+    <button id="viewPhone">Phone</button>
+    <button id="viewPlay" title="Try the page: rocks move, nothing is editable">Play</button>
+  </div>
+  <label class="zoom">Zoom <input id="zoom" type="range" min="0.3" max="1.5" step="0.05" value="0.8"></label>
+  <span class="spacer"></span>
+  <span id="source" class="muted"></span>
+  <button id="connect">Connect GitHub</button>
+  <button id="publish" class="primary">Publish</button>
+</header>
+
+<div class="main">
+  <aside class="pages">
+    <h2>Pages</h2>
+    <ul id="pageList"></ul>
+    <button id="newPage">+ New page</button>
+    <button id="dupPage">Duplicate page</button>
+    <label>Page height <input id="pageHeight" type="number" min="400" step="10"></label>
+    <p class="muted small">Tip: double-click text to edit it. Arrow keys nudge, Shift+arrow nudges 10px. Cmd+D duplicates, Delete removes.</p>
+  </aside>
+
+  <section class="stage" id="stage">
+    <div class="canvas edit" id="canvas"></div>
+  </section>
+
+  <aside class="inspector" id="inspector"></aside>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="studio.js"></script>
+</body>
+</html>
