@@ -1,5 +1,5 @@
 import { blockElement, cleanHtml, phoneOrder } from "./render.js";
-import { DemoSource, GitHubSource } from "./sources.js";
+import { ClaudeSource, DemoSource, GitHubSource } from "./sources.js";
 import { initChat } from "./chat.js";
 
 const $ = (id) => document.getElementById(id);
@@ -710,7 +710,9 @@ $("publish").onclick = () => {
     const p = document.createElement("p");
     p.className = "muted small";
     p.textContent = S.source.canPublish
-      ? `This saves ${pages.length} page(s) and ${images.length} new image(s) to ${S.source.label}. Your site rebuilds automatically a minute later.`
+      ? S.source instanceof ClaudeSource
+        ? `This sends ${pages.length} page(s) and ${images.length} new image(s) to Claude, which commits them to your site repo. Your site updates a few minutes later.`
+        : `This saves ${pages.length} page(s) and ${images.length} new image(s) to ${S.source.label}. Your site rebuilds automatically a minute later.`
       : "The demo can't publish. Connect your site repo to publish, or copy a page's data below.";
     f.append(h, p);
     const act = document.createElement("div");
@@ -725,7 +727,7 @@ $("publish").onclick = () => {
           S.deleted.clear();
           saveDraft();
           close();
-          toast("Published. Your site updates in about a minute.");
+          toast(S.source instanceof ClaudeSource ? "Sent to Claude. Your site updates in a few minutes." : "Published. Your site updates in about a minute.");
           renderAll();
         } catch (err) {
           p.textContent = err.message;
@@ -772,10 +774,32 @@ async function boot(source, fresh = false) {
 
 let savedGH = null;
 try { savedGH = JSON.parse(localStorage.getItem("studio-github") || "null"); } catch { /* storage blocked */ }
-boot(savedGH ? new GitHubSource(savedGH) : new DemoSource()).catch((err) => {
-  toast(err.message);
-  boot(new DemoSource());
-});
+
+// Inside Claude the page can save and publish through Claude; elsewhere it uses
+// a GitHub token (hosted editor) or the read-only demo.
+async function claudeSource() {
+  if (!window.claude?.use) return null;
+  const timeout = new Promise((r) => setTimeout(() => r(null), 10000));
+  const db = await Promise.race([window.claude.use("db"), timeout]);
+  if (!db) return null;
+  const [assets, mcp] = await Promise.all([window.claude.use("assets"), window.claude.use("mcp")]);
+  return new ClaudeSource({ db, assets, mcp });
+}
+
+(async () => {
+  try {
+    await boot(new DemoSource()); // show something right away
+    const src = savedGH ? new GitHubSource(savedGH) : await claudeSource();
+    if (src) await boot(src);
+    src?.watchStatus?.((st) => {
+      const msg = { queued: "Claude is publishing your changes…", published: "Published! Your site updates in a minute or two.", failed: "Publishing failed: " + (st.error || "unknown error"), nothing: "Nothing was waiting to publish." }[st.state];
+      if (msg && Date.now() - Date.parse(st.at) < 10 * 60 * 1000) toast(msg);
+      $("source").textContent = S.source.label + (st.state === "queued" ? " · publishing…" : "");
+    });
+  } catch (err) {
+    toast(err.message);
+  }
+})();
 
 initChat({
   state: () => S,

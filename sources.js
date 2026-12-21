@@ -99,3 +99,59 @@ export class GitHubSource {
     }
   }
 }
+
+// Inside Claude: edits are queued in the editor's own database, then a Claude
+// task (fired from the page) commits them to the site repo on GitHub.
+export const PUBLISH_TASK_ID = "trig_01VuPDAiSwA9k7sZrMpireqB";
+
+function dataUrlToBlob(dataUrl) {
+  const [head, body] = dataUrl.split(",");
+  const type = (head.match(/data:([^;]+)/) || [])[1] || "image/webp";
+  const bin = atob(body);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
+
+export class ClaudeSource extends DemoSource {
+  constructor({ db, assets, mcp }) {
+    super("demo/");
+    Object.assign(this, { db, assets, mcp });
+    this.label = "Your site (publishing through Claude)";
+    this.canPublish = !!(db && mcp);
+  }
+  async load() {
+    const data = await super.load(); // the site as it was when the editor was built
+    const apply = (snap) => {
+      for (const d of snap.docs) {
+        const v = d.data();
+        if (v.deleted) delete data.pages[d.id];
+        else if (v.page) {
+          try { data.pages[d.id] = JSON.parse(v.page); } catch { /* skip broken */ }
+        }
+      }
+    };
+    apply(await this.db.collection("pages").get()); // published since
+    this.pending = await this.db.collection("queue").get(); // waiting to publish
+    apply(this.pending);
+    return data;
+  }
+  watchStatus(cb) {
+    return this.db.doc("status/last").onSnapshot((s) => s.exists && cb(s.data()));
+  }
+  async publish({ pages, deletedPages, images }, onStep = () => {}) {
+    for (const img of images) {
+      onStep(`Uploading ${img.path}`);
+      const up = await this.assets.upload(dataUrlToBlob(img.dataUrl));
+      await this.db.doc("queue_images/" + img.path.replace(/[^A-Za-z0-9_-]/g, "_")).set({ path: img.path, asset: up.id });
+    }
+    for (const page of pages) {
+      onStep(`Saving ${page.slug}`);
+      await this.db.doc("queue/" + page.slug).set({ page: JSON.stringify(page), at: new Date().toISOString() });
+    }
+    for (const slug of deletedPages) await this.db.doc("queue/" + slug).set({ deleted: true, at: new Date().toISOString() });
+    await this.db.doc("status/last").set({ state: "queued", at: new Date().toISOString() });
+    onStep("Asking Claude to publish");
+    await this.mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: PUBLISH_TASK_ID });
+  }
+}

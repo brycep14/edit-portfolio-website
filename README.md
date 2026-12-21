@@ -28,6 +28,14 @@ from one request is a single Undo step, and nothing goes live until you Publish.
 It uses your own Claude plan, so it works when the editor is opened inside Claude
 (the claude.ai version of the editor). On a plain web host the panel says so and stays off.
 
+## Publishing through Claude
+
+Inside Claude, with no GitHub token connected, **Publish** saves your changed pages
+(and any new images) in the editor's own storage and starts the scheduled task
+"Publish portfolio from Portfolio Studio". That task runs a fresh Claude session on
+your plan: it writes the pages into `live-portfolio-website`, builds, commits and
+pushes to `main`, and Netlify deploys. The editor shows a note when it is done or if it failed.
+
 ## Running it
 
 Any static file server works, for example:
