@@ -73,7 +73,9 @@ function loadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(draftKey()) || "null");
     if (!d || !d.dirty?.length) return false;
-    Object.assign(S.pages, d.pages);
+    // Only restore pages that had unsaved edits, so fixes published
+    // elsewhere since then are not overwritten by an old copy.
+    for (const slug of d.dirty) if (d.pages?.[slug]) S.pages[slug] = d.pages[slug];
     S.dirty = new Set(d.dirty);
     S.deleted = new Set(d.deleted || []);
     S.pendingImages = new Map(d.images || []);
